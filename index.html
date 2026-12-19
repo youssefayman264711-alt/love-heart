@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Love Heart ❤️</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #000;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+canvas {
+    width: min(900px, 100vw, 100vh);
+    height: min(900px, 100vw, 100vh);
+}
+
+button {
+    position: fixed;
+    bottom: 25px;
+    padding: 12px 28px;
+    border: 1px solid #ff758f;
+    border-radius: 30px;
+    background: #16050c;
+    color: #ff8fa3;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #ff4d6d;
+    color: white;
+    box-shadow: 0 0 20px #ff4d6d;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="heart" width="900" height="900"></canvas>
+<button onclick="restartAnimation()">Replay ❤️</button>
+
+<script>
+const canvas = document.getElementById("heart");
+const ctx = canvas.getContext("2d");
+
+const phrases = [
+    "I love you", "Te amo", "Je t'aime", "Ich liebe dich", "Ti amo",
+    "愛してる", "사랑해", "Seni seviyorum", "Kocham cię", "Eu te amo",
+    "Σ' αγαπώ", "Anh yêu em", "Aku cinta kamu", "Jag älskar dig",
+    "Miluji tě", "بحبك"
+];
+
+const colors = [
+    "#ff4d6d", "#ff758f", "#ff8fa3", "#ffb3c1",
+    "#ff595e", "#ff924c", "#f9c74f", "#c77dff", "#ff6b6b"
+];
+
+const scale = 18;
+const yOffset = 108;
+const fontSize = 12;
+const samples = 3000;
+
+ctx.font = `bold ${fontSize}px Tahoma, Arial, sans-serif`;
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+
+function heartPoint(t) {
+    const x = scale * Math.pow(Math.sin(t), 3) * 16;
+
+    const y = scale * (
+        13 * Math.cos(t)
+        - 5 * Math.cos(2 * t)
+        - 2 * Math.cos(3 * t)
+        - Math.cos(4 * t)
+    );
+
+    return [x, y + yOffset];
+}
+
+const points = [];
+const distances = [0];
+
+for (let i = 0; i <= samples; i++) {
+    const t = 2 * Math.PI * i / samples;
+    points.push(heartPoint(t));
+}
+
+for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+
+    distances.push(
+        distances[i - 1] + Math.hypot(x2 - x1, y2 - y1)
+    );
+}
+
+const totalLength = distances[distances.length - 1];
+
+function getPointAtDistance(distance) {
+    distance = ((distance % totalLength) + totalLength) % totalLength;
+
+    let low = 0;
+    let high = distances.length - 1;
+
+    while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+
+        if (distances[mid] < distance) {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+
+    const index = low;
+
+    if (index <= 0) return points[0];
+
+    const ratio =
+        (distance - distances[index - 1]) /
+        (distances[index] - distances[index - 1]);
+
+    const [x1, y1] = points[index - 1];
+    const [x2, y2] = points[index];
+
+    return [
+        x1 + (x2 - x1) * ratio,
+        y1 + (y2 - y1) * ratio
+    ];
+}
+
+const widths = phrases.map(p => ctx.measureText(p).width);
+const baseWidth = widths.reduce((a, b) => a + b, 0);
+
+let cycles = Math.max(
+    1,
+    Math.round(totalLength / (baseWidth + phrases.length * 8))
+);
+
+while (
+    cycles > 1 &&
+    (totalLength - cycles * baseWidth) /
+    (cycles * phrases.length) < 3
+) {
+    cycles--;
+}
+
+const words = Array.from(
+    { length: cycles },
+    () => phrases
+).flat();
+
+const wordWidths = Array.from(
+    { length: cycles },
+    () => widths
+).flat();
+
+const gap =
+    (totalLength - wordWidths.reduce((a, b) => a + b, 0)) /
+    words.length;
+
+const centerX = canvas.width / 2;
+const centerY = canvas.height / 2;
+
+const fontHeight = fontSize + 4;
+
+let items = [];
+
+let distance = gap / 2;
+
+for (let i = 0; i < words.length; i++) {
+    const phrase = words[i];
+    const width = wordWidths[i];
+
+    const centerDistance = distance + width / 2;
+
+    const [x, y] = getPointAtDistance(centerDistance);
+
+    const [beforeX, beforeY] =
+        getPointAtDistance(centerDistance - 2);
+
+    const [afterX, afterY] =
+        getPointAtDistance(centerDistance + 2);
+
+    const dx = afterX - beforeX;
+    const dy = afterY - beforeY;
+
+    const length = Math.hypot(dx, dy);
+
+    if (length === 0) {
+        distance += width + gap;
+        continue;
+    }
+
+    const nx = -dy / length;
+    const ny = dx / length;
+
+    const offset =
+        width / 2 * Math.abs(nx) +
+        fontHeight / 2 * Math.abs(ny) + 2;
+
+    const targetX = centerX + x + nx * offset;
+    const targetY = centerY - y - ny * offset;
+
+    items.push({
+        phrase,
+        targetX,
+        targetY,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        startX: centerX + (Math.random() - 0.5) * 35,
+        startY: centerY + (Math.random() - 0.5) * 35,
+        delay: i * 45
+    });
+
+    distance += width + gap;
+}
+
+let animationStart = 0;
+let animationFrame = null;
+
+function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+}
+
+function draw(timestamp) {
+    if (!animationStart) animationStart = timestamp;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const elapsed = timestamp - animationStart;
+    let finished = true;
+
+    for (const item of items) {
+        const duration = 1000;
+
+        const progress = Math.min(
+            1,
+            Math.max(0, (elapsed - item.delay) / duration)
+        );
+
+        if (progress < 1) finished = false;
+
+        if (progress <= 0) continue;
+
+        const eased = easeOut(progress);
+
+        const x =
+            item.startX +
+            (item.targetX - item.startX) * eased;
+
+        const y =
+            item.startY +
+            (item.targetY - item.startY) * eased;
+
+        ctx.save();
+
+        ctx.globalAlpha = progress;
+        ctx.fillStyle = item.color;
+        ctx.shadowColor = item.color;
+        ctx.shadowBlur = 14 * (1 - progress * 0.4);
+
+        ctx.direction = /[\u0600-\u06FF]/.test(item.phrase)
+            ? "rtl"
+            : "ltr";
+
+        ctx.fillText(item.phrase, x, y);
+
+        ctx.restore();
+    }
+
+    if (!finished) {
+        animationFrame = requestAnimationFrame(draw);
+    } else {
+        animationFrame = null;
+    }
+}
+
+function restartAnimation() {
+    if (animationFrame !== null) {
+        cancelAnimationFrame(animationFrame);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    animationStart = 0;
+    animationFrame = requestAnimationFrame(draw);
+}
+
+restartAnimation();
+</script>
+
+</body>
+</html>
